@@ -1,0 +1,594 @@
+{
+  "name": "Youtube-Video-Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "164MgBTYsBrmEFB45zQS-v-4kRCQl6fAN7vbsXmF2ZIU",
+          "mode": "list",
+          "cachedResultName": "youtube_videos",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/164MgBTYsBrmEFB45zQS-v-4kRCQl6fAN7vbsXmF2ZIU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/164MgBTYsBrmEFB45zQS-v-4kRCQl6fAN7vbsXmF2ZIU/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -96
+      ],
+      "id": "e5ef12b8-7a39-4383-846b-b4a1578a3983",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "36o2puetlXSSU1fx",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        416,
+        -96
+      ],
+      "id": "aeb7cc58-1fe9-4f47-a509-c499594fecf7",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "# Extract comment data\nprocessed_comments = []\nfor item in _input.first().json['items']:\n    comment = item['snippet']['topLevelComment']['snippet']\n    processed_comments.append({\n        'text': comment['textDisplay'],\n        'author': comment['authorDisplayName'],\n        'likes': comment.get('likeCount', 0),\n        'publishedAt': comment['publishedAt'],\n        'replyCount': item['snippet'].get('totalReplyCount', 0)\n    })\n\n# Calculate statistics\ntotal_comments = len(processed_comments)\ntotal_likes = sum(c['likes'] for c in processed_comments)\navg_likes = round(total_likes / total_comments, 2) if total_comments > 0 else 0\ntotal_replies = sum(c['replyCount'] for c in processed_comments)\n\n# Get top 5 comments by likes\ntop_comments = sorted(processed_comments, key=lambda x: x['likes'], reverse=True)[:5]\n\n# Prepare comment texts for AI analysis (limit to 50)\ncomment_texts = '\\n---\\n'.join(c['text'] for c in processed_comments)\n\n# Basic sentiment analysis\npositive_words = ['love', 'great', 'awesome', 'amazing', 'excellent', 'good', 'fantastic', 'helpful', 'thanks']\nnegative_words = ['hate', 'terrible', 'awful', 'bad', 'worst', 'horrible', 'useless', 'waste']\n\npositive_count = 0\nnegative_count = 0\n\nfor comment in processed_comments:\n    lower_text = comment['text'].lower()\n    positive_count += sum(1 for word in positive_words if word in lower_text)\n    negative_count += sum(1 for word in negative_words if word in lower_text)\n\n# Build result dictionary\nresult = {\n    'videoTitle': _('Get a video metadata').first().json['snippet']['title'],\n    'totalComments': total_comments,\n    'avgLikes': avg_likes,\n    'totalReplies': total_replies,\n    'topComments': top_comments,\n    'commentTexts': comment_texts,\n    'processedComments': processed_comments,\n    'sentimentCounts': {\n        'positive': positive_count,\n        'negative': negative_count,\n        'neutral': total_comments - positive_count - negative_count\n    }\n}\n\nreturn [{'json': result}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        192
+      ],
+      "id": "411e6af1-4d33-4723-97f9-a7431a4de10d",
+      "name": "Prepare Comments Data"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "164MgBTYsBrmEFB45zQS-v-4kRCQl6fAN7vbsXmF2ZIU",
+          "mode": "list",
+          "cachedResultName": "youtube_videos",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/164MgBTYsBrmEFB45zQS-v-4kRCQl6fAN7vbsXmF2ZIU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/164MgBTYsBrmEFB45zQS-v-4kRCQl6fAN7vbsXmF2ZIU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID": "={{ $('Google Sheets Trigger').item.json.ID }}",
+            "Status": "Email Sent"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Video Title",
+              "displayName": "Video Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "YouTube Video ID",
+              "displayName": "YouTube Video ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        192
+      ],
+      "id": "6ad78554-f608-46d7-8b94-917ef82bf63c",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "f9FsXnolGbkh5rux",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "299089a1-4689-4097-ac3e-1f4c6f820dfc",
+              "leftValue": "={{ $json.Status }}",
+              "rightValue": "Pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        -96
+      ],
+      "id": "ce083e00-b1c8-4556-aab9-17a5e91fcc46",
+      "name": "If - Pending?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2d399cb-c2cc-4bdd-93fe-20e5eadca06c",
+              "name": "videoId",
+              "value": "={{ $json[\"YouTube Video ID\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "fa546372-c707-4a8f-b219-88ada453c700",
+              "name": "maxComment",
+              "value": 100,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "4ac913d4-c296-4ce2-bd6e-81d7fb069179",
+      "name": "Set Variables"
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "get",
+        "videoId": "={{ $json.videoId }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "f2552f8d-8d95-47c7-8d47-f355e27b562d",
+      "name": "Get a video metadata",
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "1mG57qAiZIoTesFu",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/commentThreads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "videoId",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "={{ $('Set Variables').item.json.maxComment }}"
+            },
+            {
+              "name": "order",
+              "value": "relevance"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1040,
+        -96
+      ],
+      "id": "ae545f93-03ae-40d8-92ee-945800d6ab21",
+      "name": "Comments retriever",
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "1mG57qAiZIoTesFu",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Analyze these comments from the video \"{{ $json.videoTitle }}\":\n\nTotal Comments: {{ $json.totalComments }}\nAverage Likes: {{ $json.avgLikes }}\n\nComments to analyze:\n{{ $json.commentTexts }}"
+            },
+            {
+              "role": "system",
+              "content": "You are a YouTube comment analyst. Analyze the provided comments and return a structured analysis with:\n1. Overall sentiment breakdown (positive/negative/neutral percentages)\n2. Top 3-5 main themes or topics discussed\n3. Common questions from viewers\n4. Key feedback points and suggestions\n5. Actionable insights for content improvement\n\nFormat your response in clear sections with headers in json key value format and use underscore in the key name. Always use following keys for output json: \n1. overall_sentiment_breakdown\n2. main_themes\n3. common_questions\n4. key_feedback_points\n5. actionable_insights"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "textFormat": {
+            "textOptions": {
+              "type": "json_object"
+            }
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2,
+      "position": [
+        224,
+        192
+      ],
+      "id": "7d0b8f05-79a8-4e4e-a5eb-44f6480d1b1c",
+      "name": "AI Analyzer",
+      "credentials": {
+        "openAiApi": {
+          "id": "Msj4YjnA9wiEKyTC",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "from datetime import datetime\nimport re\n\n# Output is a list, get the first item\noutput = _input.first().json['output'][0]\n\n# Build common questions list\ncommon_question = \"\"\nfor rec in output['content'][0]['text']['common_questions']:\n    cleaned = re.sub(r'.*,$', '', rec.strip())\n    common_question += f\"<li>{cleaned}</li>\"\n\n# Build key feedback points list\nkey_feedback_points_and_suggestions = \"\"\nfor rec in output['content'][0]['text']['key_feedback_points']:\n    cleaned = re.sub(r'.*,$', '', rec.strip())\n    key_feedback_points_and_suggestions += f\"<li>{cleaned}</li>\"\n\n# Build actionable insights list\nactionable_insights_for_content_improvement = \"\"\nfor rec in output['content'][0]['text']['actionable_insights']:\n    cleaned = re.sub(r'.*,$', '', rec.strip())\n    actionable_insights_for_content_improvement += f\"<li>{cleaned}</li>\"\n\n# Get data from previous node\nprepare_data = _('Prepare Comments Data').first().json\n\n# Generate the email HTML\nemail_html = f\"\"\"\n<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}\n    .header {{ background: #f4f4f4; padding: 20px; border-radius: 5px; }}\n    .section {{ margin: 20px 0; }}\n    .stats {{ background: #e9ecef; padding: 15px; border-radius: 5px; }}\n    .analysis {{ background: #f8f9fa; padding: 20px; border-radius: 5px; }}\n    h2 {{ color: #2c3e50; }}\n    h3 {{ color: #34495e; }}\n    h4 {{ color: #7f8c8d; }}\n    .footer {{ margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; color: #666; font-size: 0.9em; }}\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <h2>YouTube Comments Analysis Report</h2>\n    <h3>Video: {prepare_data['videoTitle']}</h3>\n  </div>\n  <div class=\"section stats\">\n    <h3> Quick Statistics</h3>\n    <ul>\n      <li><strong>Total Comments Analyzed:</strong> {prepare_data['totalComments']}</li>\n      <li><strong>Average Likes per Comment:</strong> {prepare_data['avgLikes']}</li>\n      <li><strong>Total Replies:</strong> {prepare_data['totalReplies']}</li>\n      <li><strong>Sentiment Summary:</strong> \n        Positive: {output['content'][0]['text']['overall_sentiment_breakdown']['positive']}, \n        Negative: {output['content'][0]['text']['overall_sentiment_breakdown']['negative']}, \n        Neutral: {output['content'][0]['text']['overall_sentiment_breakdown']['neutral']}\n      </li>\n    </ul>\n  </div>\n  <div class=\"section stats\">\n    <h3>Common Questions</h3>\n    <ul>\n      {common_question}\n    </ul>\n  </div>\n    <div class=\"section stats\">\n    <h3>Key feedback points and suggestions</h3>\n    <ul>\n      {key_feedback_points_and_suggestions}\n    </ul>\n  </div>\n  <div class=\"section stats\">\n    <h3>Actionable insights for content improvement</h3>\n    <ul>\n      {actionable_insights_for_content_improvement}\n    </ul>\n  </div>\n  <div class=\"footer\">\n    <p><em>Report generated on {datetime.now().strftime('%c')}</em></p>\n    \n  </div>\n</body>\n</html>\"\"\"\n\n# Return the formatted data\nreturn [{\n    'json': {\n        'emailHTML': email_html,\n        'subject': f\"YouTube Analysis: {prepare_data['videoTitle']} - {prepare_data['totalComments']} comments analyzed\",\n        'videoTitle': prepare_data['videoTitle']\n    }\n}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        192
+      ],
+      "id": "14bfb3d7-196d-42ce-afe2-222cca0f9571",
+      "name": "Prepare HTML for gmail"
+    },
+    {
+      "parameters": {
+        "sendTo": "a7.kakavand@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.emailHTML }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        832,
+        192
+      ],
+      "id": "3d2c984b-3fd3-412e-85aa-22f7055323ab",
+      "name": "Send Email",
+      "webhookId": "740321ad-bf83-4b82-8b66-890852730cdf",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "OBH141xac0vNTlsh",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "# 📊 YouTube Comment Analyzer Workflow\n\n## Purpose:\nAutomate YouTube comment collection, sentiment analysis, and email reporting\n\n## Required Setup:\n1. Google Sheet with video IDs\n2. YouTube API credentials\n3. OpenAI API key\n4. Gmail account\n\n## Workflow Steps:\n1. **Trigger** - Monitor Google Sheet\n2. **Filter** - Process only 'Pending' videos\n3. **Fetch** - Get video details & comments\n4. **Analyze** - AI sentiment analysis\n5. **Report** - Send email summary\n6. **Update** - Mark as processed",
+        "height": 612,
+        "width": 398,
+        "color": 2
+      },
+      "id": "b3327c3e-445d-4d99-a2c4-63bfb4ea1298",
+      "name": "Workflow Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -768,
+        -208
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Trigger Section\n\n**Google Sheets Trigger**\nMonitors the spreadsheet every minute for:\n- New video IDs added\n- Status changes to 'Pending'\n\n**Required Sheet Structure:**\n| ID | Video Title | YouTube Video ID | Status |\n\n⚠️ Set Status to 'Pending' to trigger analysis",
+        "height": 468,
+        "width": 364,
+        "color": 7
+      },
+      "id": "4e817b0e-55f5-4081-83f4-956d2831ebba",
+      "name": "Trigger Documentation",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -192,
+        -416
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## YouTube Data Collection\n\n**This section fetches:**\n- Video metadata (title, channel)\n- Top 100 comments\n- Comment statistics\n\n**API Limits:**\n- Max 100 comments per request\n- Ordered by relevance\n- Top-level comments only",
+        "height": 488,
+        "width": 360
+      },
+      "id": "3e5d014f-e113-4287-8187-ab43e56c3294",
+      "name": "YouTube API Section",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        800,
+        -432
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n## 🤖 AI Analysis Section\n\n**GPT-4o-mini model analyzes comments for:**\n1. Main themes & topics\n2. Common viewer questions\n3. Key feedback points\n4. Actionable insights\n\n**Output Format:** JSON object",
+        "height": 458,
+        "width": 336,
+        "color": 5
+      },
+      "id": "0367ec81-30d9-4e84-b3c2-0d430cd9aa6a",
+      "name": "AI Analysis Documentation",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        176,
+        160
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n## Data Preparation\n\nThis node:\n- Extracts comment texts\n- Calculates statistics\n- Performs basic sentiment analysis\n- Prepares data for AI",
+        "height": 420,
+        "width": 266,
+        "color": 6
+      },
+      "id": "3163c7df-4c19-40ed-aaf7-337d9febef8b",
+      "name": "Data Processing Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        160
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n## Email & Update Section\n\n**Email Report includes:**\n- Video statistics\n- Sentiment analysis\n- Key insights\n- Formatted HTML\n\n**Final Step:**\nUpdates Google Sheet status to 'Mail Sent' to prevent duplicate processing",
+        "height": 460,
+        "width": 364,
+        "color": 4
+      },
+      "id": "0d66b3b7-938f-40c4-b62c-4aad9db579ba",
+      "name": "Email & Status Update",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        800,
+        176
+      ],
+      "typeVersion": 1
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "If - Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Set Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Comments Data": {
+      "main": [
+        [
+          {
+            "node": "AI Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Pending?": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Variables": {
+      "main": [
+        [
+          {
+            "node": "Get a video metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a video metadata": {
+      "main": [
+        [
+          {
+            "node": "Comments retriever",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comments retriever": {
+      "main": [
+        [
+          {
+            "node": "Prepare Comments Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Analyzer": {
+      "main": [
+        [
+          {
+            "node": "Prepare HTML for gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare HTML for gmail": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3b875c2c-6b08-4f6e-8171-b2308eb18513",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9996d0c07a726d6d8aa96aff519613d4b1522f17c838d269070725baae084fd4"
+  },
+  "id": "rFYdMksWOgqYPcKX",
+  "tags": []
+}
